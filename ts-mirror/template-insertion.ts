@@ -134,8 +134,10 @@ function buildTemplateChecks(
 ): MirrorInsertion | null {
 	let {sourceFile, helper, valueNodes: values} = template
 
-	// The first `(` begins the outer comma expression; the second begins the IIFE.
-	let text = '((() => {'
+	// A leading parenthesis can turn the preceding line into a call in semicolon-free code.
+	// Keep standalone templates as single statements, including unbraced control bodies.
+	let prefix = helper.ts.isExpressionStatement(node.parent) ? 'void ((() => {' : '((() => {'
+	let text = prefix
 	let mappings: RelativeMapping[] = []
 	let checkSpans: MirrorInsertion['checks'] = []
 	
@@ -159,7 +161,7 @@ function buildTemplateChecks(
 
 	emitScope(null)
 
-	if (text === '((() => {' && sourceDiagnosticExclusions.length === 0) {
+	if (text === prefix && sourceDiagnosticExclusions.length === 0) {
 		return null
 	}
 
