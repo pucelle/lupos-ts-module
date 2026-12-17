@@ -6,6 +6,7 @@ import {DiagnosticModifier} from './diagnostic-modifier'
 import {diagnoseComponent, diagnoseControl, diagnoseBinding, diagnoseEvent} from './of-parts'
 import {HTMLSyntaxErrorType} from '../html-syntax'
 import {DiagnosticCode} from './codes'
+import {diagnosePaint} from './paint'
 
 
 /** Provide diagnostic service for a template. */
@@ -21,7 +22,9 @@ export class TemplateDiagnostics {
 
 	/** Diagnose structural HTML errors before template parsers modify the tree. */
 	diagnoseHTMLSyntax(template: TemplateBasis, modifier: DiagnosticModifier) {
-		let category = this.helper.ts.DiagnosticCategory.Warning
+		let category = template.tagName === 'paint'
+			? this.helper.ts.DiagnosticCategory.Error
+			: this.helper.ts.DiagnosticCategory.Warning
 
 		for (let error of template.root.syntaxErrors) {
 			let start = template.localOffsetToGlobal(error.start)
@@ -132,6 +135,11 @@ export class TemplateDiagnostics {
 	}
 
 	diagnose(parts: TemplatePart[], template: TemplateBasis, modifier: DiagnosticModifier) {
+		if (template.tagName === 'paint') {
+			diagnosePaint(template, modifier)
+			return
+		}
+
 		for (let part of parts) {
 			this.diagnosePart(part, template, modifier)
 		}

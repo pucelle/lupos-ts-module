@@ -1,9 +1,10 @@
 import type TS from 'typescript'
 import {Analyzer} from '../analyzer'
 import {Helper} from '../helper'
+import {DiagnosticModifier, diagnosePaint, TemplateDiagnostics} from '../diagnostic'
 import {HTMLNode, HTMLNodeType, HTMLRoot, TemplateSlotPlaceholder} from '../html-syntax'
 import {ScopeTree} from '../scope'
-import {TemplateBasis, TemplatePart, TemplatePartParser, TemplatePartType} from '../template'
+import {getPaintCacheIndex, TemplateBasis, TemplatePart, TemplatePartParser, TemplatePartType} from '../template'
 import {buildScope} from './build-scope'
 import {buildControlFlow, isMirrorControl} from './build-control-flow'
 import {ALL_CAPABILITIES} from './mirror-builder'
@@ -15,7 +16,7 @@ class MirrorTemplate extends TemplateBasis {}
 
 
 /**
- * Build the prefix that wraps a single `html`/`svg` expression.
+ * Build the prefix that wraps a single `html`, `svg` or `paint` expression.
  *
  * Conceptually:
  * `( (() => { let i = new Card(); i.count = value })(), html`...` )`
@@ -36,28 +37,15 @@ export function buildTemplateInsertion(
 	// templates so ordinary TypeScript files do not acquire mirror scaffolding.
 	let imported = helper.symbol.resolveImport(node.tag)
 
-	if (!imported
-		|| imported.moduleName !== 'lupos.html'
-		|| imported.memberName !== 'html' && imported.memberName !== 'svg'
-	) {
+	let html = imported?.moduleName === 'lupos.html' && (imported.memberName === 'html' || imported.memberName === 'svg')
+	let paint = imported?.moduleName === 'lupos.paint' && imported.memberName === 'paint'
+	if (!imported || !html && !paint) {
 		return null
 	}
 
-	let {string, mapper} = TemplateSlotPlaceholder.toTemplateContent(node.template)
-	let values = TemplateSlotPlaceholder.extractTemplateValues(node.template)
-	let root = HTMLRoot.fromString(string)
+	let template = parseMirrorTemplate(node, imported.memberName as 'html' | 'svg' | 'paint', helper, scopeTree)
+	let {root, valueNodes: values} = template
 	let commentValueIndices = getCommentValueIndices(root)
-
-	let template = new MirrorTemplate(
-		imported.memberName as 'html' | 'svg',
-		node.template,
-		string,
-		root,
-		values,
-		mapper,
-		scopeTree,
-		helper
-	)
 
 	// Parsing is non-mutating. Parts are collected first because component tags
 	// must own the property parts reported later for the same HTML node.
@@ -69,6 +57,55 @@ export function buildTemplateInsertion(
 
 	parser.parse()
 	return buildTemplateChecks(node, template, parts, commentValueIndices, analyzer, createIdentifier)
+}
+
+
+/** Provide paint syntax and structure diagnostics even when an editor never emits JavaScript. */
+export function getPaintTemplateDiagnostics(ts: typeof TS, program: TS.Program, sourceFile: TS.SourceFile) {
+	if (!sourceFile.text.includes('lupos.paint')) {
+		return []
+	}
+
+	let analyzer = Analyzer.ofContext(ts, program)
+	let {helper} = analyzer
+	let scopeTree = new ScopeTree(helper)
+	let diagnostics = new TemplateDiagnostics(analyzer)
+	let modifier = new DiagnosticModifier(helper)
+
+	TemplateSlotPlaceholder.initialize(ts)
+	scopeTree.visitSourceFile(sourceFile)
+	modifier.setSourceFile(sourceFile)
+
+	/** Visit nested expressions as well as top-level paint literals. */
+	function visit(node: TS.Node) {
+		if (ts.isTaggedTemplateExpression(node)) {
+			let imported = helper.symbol.resolveImport(node.tag)
+			if (imported?.moduleName === 'lupos.paint' && imported.memberName === 'paint') {
+				let template = parseMirrorTemplate(node, 'paint', helper, scopeTree)
+				diagnostics.diagnoseHTMLSyntax(template, modifier)
+				diagnosePaint(template, modifier)
+			}
+		}
+
+		ts.forEachChild(node, visit)
+	}
+
+	visit(sourceFile)
+	return modifier.getModified([])
+}
+
+
+/** Preserve source positions for both the language service and compiler checks. */
+function parseMirrorTemplate(
+	node: TS.TaggedTemplateExpression,
+	tag: 'html' | 'svg' | 'paint',
+	helper: Helper,
+	scopeTree: ScopeTree
+) {
+	let {string, mapper} = TemplateSlotPlaceholder.toTemplateContent(node.template)
+	let values = TemplateSlotPlaceholder.extractTemplateValues(node.template)
+	let root = HTMLRoot.fromString(string)
+	return new MirrorTemplate(tag, node.template, string, root, values, mapper, scopeTree, helper)
 }
 
 
@@ -114,6 +151,7 @@ function buildTemplateChecks(
 	let controlNodes = new Set(
 		parts.filter(part => {
 			return part.type === TemplatePartType.FlowControl
+				&& !(template.tagName === 'paint' && part.node.tagName === 'lu:await')
 				&& isMirrorControl(part.node, values, helper)
 		}).map(part => part.node)
 	)
@@ -159,7 +197,15 @@ function buildTemplateChecks(
 
 		sourceDiagnosticExclusions.push(...checks.sourceDiagnosticExclusions)
 
-		if (scope) {
+		if (scope?.tagName === 'lu:cache' && template.tagName === 'paint') {
+			let index = getPaintCacheIndex(scope)
+			if (index !== null) {
+				text += '((_: import("lupos.paint").PaintTemplateResult | null | undefined) => {})(('
+				copy(values[index])
+				text += '));'
+			}
+		}
+		else if (scope) {
 			emitUncheckedValues(parts)
 		}
 
@@ -173,6 +219,7 @@ function buildTemplateChecks(
 		let checked = new Set(
 			parts.filter(part => {
 				return part.type === TemplatePartType.Binding
+					|| template.tagName === 'paint' && part.type === TemplatePartType.DynamicComponent
 					|| part.type === TemplatePartType.Property
 					|| part.type === TemplatePartType.Event
 				}

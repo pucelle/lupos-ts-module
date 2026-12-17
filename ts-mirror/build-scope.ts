@@ -21,7 +21,7 @@ interface ComponentUse {
 	tagName: string
 
 	/** Resolved component declaration and metadata. */
-	component: LuposComponent
+	component: LuposComponent | undefined
 
 	/** Generated instance identifier shared by the element parts. */
 	instanceName: string
@@ -38,6 +38,7 @@ const NAVIGATION_CAPABILITIES: readonly MirrorCapability[] = ['completion', 'def
 /** Build component, property, binding, and event checks within one lexical scope. */
 export function buildScope(parts: TemplatePart[], template: TemplateBasis, analyzer: Analyzer, createIdentifier: () => string) {
 	let {helper, sourceFile, valueNodes: values} = template
+	let paint = template.tagName === 'paint'
 	let text = ''
 	let mappings: RelativeMapping[] = []
 	let checkSpans: MirrorInsertion['checks'] = []
@@ -55,7 +56,7 @@ export function buildScope(parts: TemplatePart[], template: TemplateBasis, analy
 
 	// Every binding use needs its own instance and checked update call.
 	let bindingParts = parts.filter(part => {
-		return part.type === TemplatePartType.Binding
+		return !paint && part.type === TemplatePartType.Binding
 			&& !!part.mainName
 			&& /^[$A-Z_a-z][$\w]*$/.test(part.mainName)
 			&& (!!LUPOS_KNOWN_INTERNAL_BINDINGS[part.mainName] || !!analyzer.getBindingByName(part.mainName, template))
@@ -81,9 +82,10 @@ export function buildScope(parts: TemplatePart[], template: TemplateBasis, analy
 			}
 
 			let tagName = part.node.tagName!
-			let component = analyzer.getComponentByTagName(tagName, template)
+			let component = paint ? undefined : analyzer.getComponentByTagName(tagName, template)
+			let named = /^[$A-Z_a-z][$\w]*$/.test(tagName) && part.type === TemplatePartType.Component
 
-			if (!component) {
+			if (paint ? !named && part.type !== TemplatePartType.DynamicComponent : !component) {
 				continue
 			}
 
@@ -106,9 +108,8 @@ export function buildScope(parts: TemplatePart[], template: TemplateBasis, analy
 	function emitComponents() {
 		for (let use of componentUses) {
 
-			// Constructor errors (required arguments, abstract classes, etc.) are mirror
-			// artifacts. Only navigation capabilities are mapped for this identifier,
-			// so the provider drops such diagnostics while retaining the symbol usage.
+			// HTML supplies a host at runtime. Paint really invokes a zero-argument constructor.
+			let checkStart = text.length
 			text += `let ${use.instanceName} = new `
 			let componentStart = text.length
 
@@ -117,15 +118,39 @@ export function buildScope(parts: TemplatePart[], template: TemplateBasis, analy
 				: use.tagName
 
 			let componentEnd = text.length
-			text += '();'
+			text += paint ? '() satisfies import("lupos.paint").PaintElement;' : '();'
+
+			if (paint) {
+				// Property-less tags still use the generated instance as a child.
+				text += `void ${use.instanceName};`
+				let fallbackStart = template.localOffsetToGlobal(use.node.nameStart)
+				let fallbackEnd = template.localOffsetToGlobal(use.node.nameEnd)
+				checkSpans.push({start: checkStart, end: text.length, fallbackStart, fallbackEnd})
+
+				mappings.push({
+					start: checkStart,
+					end: text.length,
+					originalStart: fallbackStart,
+					originalEnd: fallbackEnd,
+					kind: 'scaffold',
+					capabilities: ['diagnostic'],
+				})
+			}
+
+			// The parentheses around a dynamic constructor are synthetic.
+			let dynamic = paint && !!use.constructorValue
+			if (dynamic) {
+				let value = use.constructorValue!
+				sourceDiagnosticExclusions.push({start: value.getStart(sourceFile), length: value.getWidth(sourceFile)})
+			}
 
 			mappings.push({
-				start: componentStart,
-				end: componentEnd,
+				start: dynamic ? componentStart + 1 : componentStart,
+				end: dynamic ? componentEnd - 1 : componentEnd,
 				originalStart: use.constructorValue?.getStart(sourceFile) ?? template.localOffsetToGlobal(use.node.nameStart),
 				originalEnd: use.constructorValue?.getEnd() ?? template.localOffsetToGlobal(use.node.nameEnd),
-				kind: 'symbol-anchor',
-				capabilities: NAVIGATION_CAPABILITIES,
+				kind: dynamic ? 'copied-expression' : 'symbol-anchor',
+				capabilities: dynamic ? [...NAVIGATION_CAPABILITIES, 'diagnostic'] : NAVIGATION_CAPABILITIES,
 			})
 
 			if (!use.constructorValue) {
@@ -181,14 +206,14 @@ export function buildScope(parts: TemplatePart[], template: TemplateBasis, analy
 
 			// Match PropertySlotParser: '..' forces the component; '.' prefers an
 			// existing component member and otherwise assigns to its attached element.
-			let target = component && (part.namePrefix === '..'
-				|| helper.types.typeOf(component.component.declaration).getProperty(part.mainName!))
+			let target = component && (paint || part.namePrefix === '..'
+				|| component.component && helper.types.typeOf(component.component.declaration).getProperty(part.mainName!))
 				? component.instanceName : elementsByNode.get(part.node)
 
 			if (!target) {
 
 				// Leave unresolved component tags to the structural component diagnostic.
-				if (!component && TemplateSlotPlaceholder.isComponent(part.node.tagName!)) {
+				if (!component && (paint || TemplateSlotPlaceholder.isComponent(part.node.tagName!))) {
 					continue
 				}
 
@@ -225,12 +250,12 @@ export function buildScope(parts: TemplatePart[], template: TemplateBasis, analy
 
 			let component = componentByNode.get(part.node)
 
-			if (!component && TemplateSlotPlaceholder.isComponent(part.node.tagName!)) {
+			if (!component && (paint || TemplateSlotPlaceholder.isComponent(part.node.tagName!))) {
 				continue
 			}
 
 			let beComponentEvent = !!component && (
-				part.namePrefix === '@@'
+				paint || part.namePrefix === '@@'
 					|| [...template.resolveComponentDeclarations(part.node.tagName!)].some(declaration => {
 						let candidate = analyzer.getComponentByDeclaration(declaration)
 						return !!candidate && !!analyzer.getComponentEvent(candidate, part.mainName!)

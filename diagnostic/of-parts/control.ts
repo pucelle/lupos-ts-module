@@ -1,13 +1,70 @@
-import {TemplateBasis, TemplatePart, TemplatePartPiece, parseForHeader, parseForRenderer} from '../../template'
+import {TemplateBasis, TemplatePart, TemplatePartPiece, getControlValueIndex, getPaintCacheIndex, parseForHeader, parseForRenderer} from '../../template'
 import {DiagnosticModifier} from '../diagnostic-modifier'
-import {HTMLNode, HTMLNodeType, TemplateSlotPlaceholder} from '../../html-syntax'
+import {HTMLNodeType, TemplateSlotPlaceholder} from '../../html-syntax'
 import {LUPOS_FLOW_CONTROL_TAGS} from '../../complete-data'
 import {DiagnosticCode} from '../codes'
 
 
+/** Paint has no browser-only flow controls or slot attributes. */
+const PAINT_CONTROLS = new Set([
+	'lu:if', 'lu:elseif', 'lu:else', 'lu:for', 'lu:keyed', 'lu:switch', 'lu:case', 'lu:default', 'lu:cache', 'slot',
+])
+
+
+/** Validate paint control syntax before splitting a template into independent makers. */
+export function diagnosePaintControls(template: TemplateBasis, modifier: DiagnosticModifier) {
+	template.root.visit(node => {
+		let tag = node.tagName
+		if (!tag || tag !== 'slot' && !tag.startsWith('lu:')) {
+			return
+		}
+
+		let start = node.nameStart
+		let end = node.nameEnd
+		if (!PAINT_CONTROLS.has(tag)) {
+			report(start, end, `Unsupported paint control <${tag}>.`)
+			return
+		}
+		if (tag !== 'slot') {
+			diagnoseControl({start, end}, {node}, template, modifier)
+		}
+		if (tag === 'lu:for') {
+			return
+		}
+		if (tag === 'lu:cache' && getPaintCacheIndex(node) === null) {
+			report(start, end, '<lu:cache> requires a single template expression.')
+		}
+
+		let condition = false
+		let cache = false
+		let cacheable = tag === 'lu:if' || tag === 'lu:keyed' || tag === 'lu:switch'
+		for (let attr of node.attrs ?? []) {
+			if (cacheable && attr.name === 'cache' && !cache && attr.value === null) {
+				cache = true
+			}
+			else if (tag !== 'slot' && tag !== 'lu:cache' && !condition
+				&& TemplateSlotPlaceholder.isCompleteSlotIndex(attr.name) && attr.value === null
+			) {
+				condition = true
+			}
+			else {
+				report(attr.nameStart, attr.end, `Unsupported attribute on <${tag}>.`)
+			}
+		}
+	})
+
+	/** Report the original control or attribute in the source file. */
+	function report(start: number, end: number, message: string) {
+		let offset = template.localOffsetToGlobal(start)
+		modifier.add(offset, template.localOffsetToGlobal(end) - offset, DiagnosticCode.InvalidPaintTemplate, message)
+	}
+}
+
+
+/** Validate the shared control header and sibling relationships. */
 export function diagnoseControl(
-	piece: TemplatePartPiece,
-	part: TemplatePart,
+	piece: Pick<TemplatePartPiece, 'start' | 'end'>,
+	part: Pick<TemplatePart, 'node'>,
 	template: TemplateBasis,
 	modifier: DiagnosticModifier
 ) {
@@ -56,13 +113,13 @@ export function diagnoseControl(
 
 
 function diagnoseAwait(
-	part: TemplatePart,
+	part: Pick<TemplatePart, 'node'>,
 	start: number,
 	length: number,
 	_template: TemplateBasis,
 	modifier: DiagnosticModifier
 ) {
-	let promiseIndex = getAttrValueIndex(part.node)
+	let promiseIndex = getControlValueIndex(part.node)
 	if (promiseIndex === null) {
 		modifier.add(start, length, DiagnosticCode.MissingArgument, `'<lu:await \${...}>' must accept a parameter as promise to await.`)
 		return
@@ -71,7 +128,7 @@ function diagnoseAwait(
 
 
 function diagnoseFor(
-	part: TemplatePart,
+	part: Pick<TemplatePart, 'node'>,
 	start: number,
 	length: number,
 	template: TemplateBasis,
@@ -98,13 +155,13 @@ function diagnoseFor(
 
 
 function diagnoseIf(
-	part: TemplatePart,
+	part: Pick<TemplatePart, 'node'>,
 	start: number,
 	length: number,
 	_template: TemplateBasis,
 	modifier: DiagnosticModifier
 ) {
-	let conditionIndex = getAttrValueIndex(part.node)
+	let conditionIndex = getControlValueIndex(part.node)
 	if (conditionIndex === null) {
 		modifier.add(start, length, DiagnosticCode.MissingArgument, `'<lu:if \${...}>' must accept a parameter as condition.`)
 		return
@@ -113,13 +170,13 @@ function diagnoseIf(
 
 
 function diagnoseElseIf(
-	part: TemplatePart,
+	part: Pick<TemplatePart, 'node'>,
 	start: number,
 	length: number,
 	_template: TemplateBasis,
 	modifier: DiagnosticModifier
 ) {
-	let conditionIndex = getAttrValueIndex(part.node)
+	let conditionIndex = getControlValueIndex(part.node)
 	if (conditionIndex === null) {
 		modifier.add(start, length, DiagnosticCode.MissingArgument, `'<lu:elseif \${...}>' must accept a parameter as condition.`)
 		return
@@ -134,13 +191,13 @@ function diagnoseElseIf(
 
 
 function diagnoseElse(
-	part: TemplatePart,
+	part: Pick<TemplatePart, 'node'>,
 	start: number,
 	length: number,
 	_template: TemplateBasis,
 	modifier: DiagnosticModifier
 ) {
-	let conditionIndex = getAttrValueIndex(part.node)
+	let conditionIndex = getControlValueIndex(part.node)
 	if (conditionIndex !== null) {
 		modifier.add(start, length, DiagnosticCode.MissingArgument, `'<lu:else \${...}>' can not accept any condition parameter.`)
 		return
@@ -155,13 +212,13 @@ function diagnoseElse(
 
 
 function diagnoseKeyed(
-	part: TemplatePart,
+	part: Pick<TemplatePart, 'node'>,
 	start: number,
 	length: number,
 	_template: TemplateBasis,
 	modifier: DiagnosticModifier
 ) {
-	let conditionIndex = getAttrValueIndex(part.node)
+	let conditionIndex = getControlValueIndex(part.node)
 	if (conditionIndex === null) {
 		modifier.add(start, length, DiagnosticCode.MissingArgument, `'<lu:keyed \${...}>' must accept a parameter as key.`)
 		return
@@ -170,13 +227,13 @@ function diagnoseKeyed(
 
 
 function diagnoseSwitch(
-	part: TemplatePart,
+	part: Pick<TemplatePart, 'node'>,
 	start: number,
 	length: number,
 	template: TemplateBasis,
 	modifier: DiagnosticModifier
 ) {
-	let conditionIndex = getAttrValueIndex(part.node)
+	let conditionIndex = getControlValueIndex(part.node)
 	if (conditionIndex === null) {
 		modifier.add(start, length, DiagnosticCode.MissingArgument, `'<lu:switch \${...}>' must accept a parameter as switch expression.`)
 		return
@@ -195,13 +252,13 @@ function diagnoseSwitch(
 
 
 function diagnoseCase(
-	part: TemplatePart,
+	part: Pick<TemplatePart, 'node'>,
 	start: number,
 	length: number,
 	_template: TemplateBasis,
 	modifier: DiagnosticModifier
 ) {
-	let conditionIndex = getAttrValueIndex(part.node)
+	let conditionIndex = getControlValueIndex(part.node)
 	if (conditionIndex === null) {
 		modifier.add(start, length, DiagnosticCode.MissingArgument, `'<lu:case \${...}>' must accept a parameter as case condition.`)
 		return
@@ -216,13 +273,13 @@ function diagnoseCase(
 
 
 function diagnoseDefault(
-	part: TemplatePart,
+	part: Pick<TemplatePart, 'node'>,
 	start: number,
 	length: number,
 	_template: TemplateBasis,
 	modifier: DiagnosticModifier
 ) {
-	let conditionIndex = getAttrValueIndex(part.node)
+	let conditionIndex = getControlValueIndex(part.node)
 	if (conditionIndex !== null) {
 		modifier.add(start, length, DiagnosticCode.MissingArgument, `'<lu:default \${...}>' can not accept any condition parameter.`)
 		return
@@ -239,12 +296,4 @@ function diagnoseDefault(
 		modifier.add(start, length, DiagnosticCode.ControlTagMustBeLastChild, `'<lu:default>' must be the last child of '<lu:switch>'.`)
 		return
 	}
-}
-
-
-/** Get value index of slot `<lu:xx ${...}>`. */
-function getAttrValueIndex(node: HTMLNode): number | null {
-	let attr = node.attrs?.find(attr => TemplateSlotPlaceholder.isCompleteSlotIndex(attr.name))
-	let index = attr ? TemplateSlotPlaceholder.getUniqueSlotIndex(attr.name) : null
-	return index
 }

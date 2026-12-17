@@ -23,12 +23,14 @@ export function buildEvent(
 		: `new (null! as typeof import("lupos.html").on)(${element}, ${context}).update(`
 
 	let mappings: RelativeMapping[] = []
+	// Paint event identifiers exclude the synthetic quotes of the registration call.
+	let quote = template.tagName === 'paint' ? 1 : 0
 	let nameStart = text.length
 	text += JSON.stringify(part.mainName)
 
 	mappings.push({
-		start: nameStart,
-		end: text.length,
+		start: nameStart + quote,
+		end: text.length - quote,
 		originalStart: fallbackStart + part.namePrefix!.length,
 		originalEnd: fallbackStart + part.namePrefix!.length + part.mainName!.length,
 		kind: 'symbol-anchor',

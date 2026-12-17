@@ -22,4 +22,5 @@ export enum DiagnosticCode {
 	HTMLTagNotClosed = 30006,
 	ContextTemplateMustBeOnlyReturn = 30007,
 	HTMLEndTagEndMissing = 30008,
+	InvalidPaintTemplate = 30009,
 }

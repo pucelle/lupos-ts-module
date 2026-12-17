@@ -4,3 +4,4 @@
 export * from './types'
 export * from './mirror-builder'
 export * from './mirror-mapper'
+export {getPaintTemplateDiagnostics} from './template-insertion'

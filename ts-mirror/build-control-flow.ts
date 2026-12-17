@@ -1,7 +1,7 @@
 import type TS from 'typescript'
-import {HTMLNode, TemplateSlotPlaceholder} from '../html-syntax'
+import {HTMLNode} from '../html-syntax'
 import {Helper} from '../helper'
-import {ForRenderer, parseForHeader, parseForKey, parseForRenderer} from '../template'
+import {ForRenderer, getControlValueIndex, parseForHeader, parseForKey, parseForRenderer} from '../template'
 
 
 /** Operations shared with the template writer while emitting lexical scopes. */
@@ -194,8 +194,7 @@ function buildBranch(node: HTMLNode, values: TS.Expression[], output: ControlFlo
 
 /** Read the expression supplied as the control tag's placeholder attribute. */
 function conditionOf(node: HTMLNode, values: TS.Expression[]): TS.Expression | null {
-	let attr = node.attrs?.find(attr => TemplateSlotPlaceholder.isCompleteSlotIndex(attr.name))
-	let index = attr ? TemplateSlotPlaceholder.getUniqueSlotIndex(attr.name) : null
+	let index = getControlValueIndex(node)
 
 	return index === null ? null : values[index]
 }

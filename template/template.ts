@@ -17,7 +17,7 @@ import {TemplatePart} from './part'
  */
 export abstract class TemplateBasis {
 
-	readonly tagName: 'html' | 'svg' | 'css'
+	readonly tagName: 'html' | 'svg' | 'css' | 'paint'
 	readonly node: TS.TemplateLiteral
 	readonly scopeTree: ScopeTree
 	readonly helper: Helper
@@ -37,7 +37,7 @@ export abstract class TemplateBasis {
 	readonly positionMapper: PositionMapper
 
 	constructor(
-		tagName: 'html' | 'svg' | 'css',
+		tagName: 'html' | 'svg' | 'css' | 'paint',
 		node: TS.TemplateLiteral,
 		content: string,
 		root: HTMLRoot,
