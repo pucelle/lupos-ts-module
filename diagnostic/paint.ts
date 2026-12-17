@@ -1,5 +1,5 @@
 import {HTMLNode, HTMLNodeType, TemplateSlotPlaceholder} from '../html-syntax'
-import {getPaintElementInfo, TemplateBasis} from '../template'
+import {getPaintElementInfo, rendersPaintContent, TemplateBasis} from '../template'
 import {DiagnosticCode} from './codes'
 import {DiagnosticModifier} from './diagnostic-modifier'
 import {diagnosePaintControls} from './of-parts/control'
@@ -27,13 +27,28 @@ export function diagnosePaint(template: TemplateBasis, modifier: DiagnosticModif
 			}
 			seen.add(attr.name)
 
-			if (/^@[\w-]+$/.test(attr.name)) {
+			if (attr.name === 'slot') {
+				let parent = node.parent
+				let info = parent?.tagName ? getPaintElementInfo(template, parent) : null
+				if (!attr.value?.trim() || TemplateSlotPlaceholder.hasSlotIndex(attr.value)) {
+					error(attr.nameStart, attr.end, 'A paint slot requires a nonempty static name.')
+				}
+				else if (!info || !info.component || !info.declarations.every(item => rendersPaintContent(template, item))) {
+					error(attr.nameStart, attr.end, 'A named slot must be a direct child of a component that renders content.')
+				}
+			}
+			else if (/^\??:[$A-Z_a-z][$\w]*$/.test(attr.name)) {
+				if (attr.name.startsWith('?') && (!attr.value || attr.quoted || !TemplateSlotPlaceholder.isCompleteSlotIndex(attr.value))) {
+					error(attr.nameStart, attr.end, 'A conditional paint binding requires a guard expression.')
+				}
+			}
+			else if (/^@[\w-]+$/.test(attr.name)) {
 				if (!attr.value || attr.quoted || !TemplateSlotPlaceholder.isCompleteSlotIndex(attr.value)) {
 					error(attr.nameStart, attr.end, 'A paint event requires a single handler expression.')
 				}
 			}
 			else if (!/^\.[$A-Z_a-z][$\w]*$/.test(attr.name)) {
-				error(attr.nameStart, attr.nameEnd, 'Paint attributes must use .property or @event.')
+				error(attr.nameStart, attr.nameEnd, 'Paint attributes must use .property, @event, :binding or ?:binding.')
 			}
 		}
 

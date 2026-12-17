@@ -151,7 +151,6 @@ function buildTemplateChecks(
 	let controlNodes = new Set(
 		parts.filter(part => {
 			return part.type === TemplatePartType.FlowControl
-				&& !(template.tagName === 'paint' && part.node.tagName === 'lu:await')
 				&& isMirrorControl(part.node, values, helper)
 		}).map(part => part.node)
 	)
@@ -205,15 +204,15 @@ function buildTemplateChecks(
 				text += '));'
 			}
 		}
-		else if (scope) {
-			emitUncheckedValues(parts)
+		else if (scope || template.tagName === 'paint') {
+			emitUncheckedValues(parts, !!scope)
 		}
 
 		emitControls(scope)
 	}
 
 	/** Copy content and ordinary attribute values not covered by part checks. */
-	function emitUncheckedValues(parts: TemplatePart[]) {
+	function emitUncheckedValues(parts: TemplatePart[], nested: boolean) {
 
 		// Content and ordinary attribute expressions also need the loop's lexical scope.
 		let checked = new Set(
@@ -228,6 +227,13 @@ function buildTemplateChecks(
 
 		for (let part of parts) {
 			if (controlNodes.has(part.node)) {
+				continue
+			}
+
+			let content = template.tagName === 'paint'
+				&& (part.type === TemplatePartType.Content || part.type === TemplatePartType.SlottedText)
+			
+			if (!nested && !content) {
 				continue
 			}
 
@@ -250,9 +256,16 @@ function buildTemplateChecks(
 				}
 
 				checked.add(index)
-				text += 'void ('
-				copy(values[index])
-				text += ');'
+				if (content) {
+					text += '((_: import("lupos.paint").PaintContent) => {})(('
+					copy(values[index])
+					text += '));'
+				}
+				else {
+					text += 'void ('
+					copy(values[index])
+					text += ');'
+				}
 			}
 		}
 	}
@@ -293,6 +306,7 @@ function buildTemplateChecks(
 				},
 				children: emitScope,
 				identifier: createIdentifier,
+				paint: template.tagName === 'paint',
 			})
 		}
 	}

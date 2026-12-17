@@ -2,7 +2,7 @@ import type TS from 'typescript'
 import {Analyzer} from '../analyzer'
 import {LUPOS_KNOWN_INTERNAL_BINDINGS} from '../complete-data'
 import {TemplateSlotPlaceholder} from '../html-syntax'
-import {TemplateBasis, TemplatePart} from '../template'
+import {getPaintBindingArguments, TemplateBasis, TemplatePart} from '../template'
 import {ALL_CAPABILITIES, MirrorCheck, RelativeMapping} from './mirror-builder'
 import {buildElementExpression, buildElementType} from './build-element'
 
@@ -22,8 +22,9 @@ export function buildBinding(
 	let attr = part.attr!
 	let name = part.mainName!
 	let modifiers = [...part.modifiers ?? []]
-	let internal = LUPOS_KNOWN_INTERNAL_BINDINGS[name]
-	let binding = analyzer.getBindingByName(name, template)
+	let paint = template.tagName === 'paint'
+	let internal = paint ? undefined : LUPOS_KNOWN_INTERNAL_BINDINGS[name]
+	let binding = paint ? undefined : analyzer.getBindingByName(name, template)
 	let fallbackStart = template.localOffsetToGlobal(attr.nameStart)
 	let fallbackEnd = template.localOffsetToGlobal(attr.nameEnd)
 	let text = ''
@@ -36,14 +37,17 @@ export function buildBinding(
 		value = value.expression
 	}
 
-	let parameters = value ? helper.pack.unPackCommaBinaryExpressions(value) : []
+	let parameters = paint && rawValue
+		? getPaintBindingArguments(template, rawValue)
+		: value ? helper.pack.unPackCommaBinaryExpressions(value) : []
+
 	let conditional = part.namePrefix === '?:'
 	let condition = conditional ? parameters.shift() : undefined
 
 	// The runtime supplies the attached element, which need not be this.el.
 	// Tag maps retain concrete DOM types for both constructor and ref checks.
 	let tagName = part.node.tagName!
-	let element = buildElementExpression(part.node, template, componentName)
+	let element = paint ? componentName! : buildElementExpression(part.node, template, componentName)
 	let context = template.component ? 'this' : '(null! as any)'
 
 	let refValue = rawValue
@@ -57,7 +61,7 @@ export function buildBinding(
 		|| helper.isVariableIdentifier(refValue) && !!helper.symbol.resolveDeclaration(refValue, ts.isVariableDeclaration)
 	)
 
-	if (name === 'ref') {
+	if (!paint && name === 'ref') {
 		let beComponent = TemplateSlotPlaceholder.isComponent(tagName)
 
 		if (refValue && beComponent && /^\w*?Element$/.test(types.getTypeFullText(types.typeOf(refValue)))) {
@@ -81,7 +85,7 @@ export function buildBinding(
 
 	writeConstructor()
 
-	if (name === 'ref') {
+	if (!paint && name === 'ref') {
 		writeReference()
 	}
 	else {
@@ -112,7 +116,16 @@ export function buildBinding(
 
 	/** Construct the binding with its element, context, and modifiers. */
 	function writeConstructor() {
-		text += `let ${localInstance} = new `
+		text += `let ${localInstance} = `
+
+		if (paint) {
+			// The constructor may omit unused trailing arguments. Preserve its concrete update signature.
+			let owner = template.component ? 'this' : 'unknown'
+			text += `(<B,>(Ctor: new (node: typeof ${element}, owner: ${owner}) => B) => new Ctor(${element}, ${context}))(`
+		}
+		else {
+			text += 'new '
+		}
 
 		if (internal) {
 			text += '(null! as typeof import("lupos.html").'
@@ -130,6 +143,11 @@ export function buildBinding(
 			capabilities: ALL_CAPABILITIES
 		})
 
+		if (paint) {
+			text += ');'
+			return
+		}
+		
 		if (internal) {
 			text += ')'
 		}
@@ -199,7 +217,7 @@ export function buildBinding(
 	/** Emit the binding update, including class and style special cases. */
 	function writeUpdate() {
 		let method = 'update'
-		let special = name === 'class' || name === 'style'
+		let special = !paint && (name === 'class' || name === 'style')
 
 		if (special) {
 			let valueType = template.getPartValueType(part)

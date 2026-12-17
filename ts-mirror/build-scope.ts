@@ -56,10 +56,10 @@ export function buildScope(parts: TemplatePart[], template: TemplateBasis, analy
 
 	// Every binding use needs its own instance and checked update call.
 	let bindingParts = parts.filter(part => {
-		return !paint && part.type === TemplatePartType.Binding
+		return part.type === TemplatePartType.Binding
 			&& !!part.mainName
 			&& /^[$A-Z_a-z][$\w]*$/.test(part.mainName)
-			&& (!!LUPOS_KNOWN_INTERNAL_BINDINGS[part.mainName] || !!analyzer.getBindingByName(part.mainName, template))
+			&& (paint || !!LUPOS_KNOWN_INTERNAL_BINDINGS[part.mainName] || !!analyzer.getBindingByName(part.mainName, template))
 	})
 
 	emitComponents()

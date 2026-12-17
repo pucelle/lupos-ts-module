@@ -7,6 +7,9 @@ import {ForRenderer, getControlValueIndex, parseForHeader, parseForKey, parseFor
 /** Operations shared with the template writer while emitting lexical scopes. */
 export interface ControlFlowOutput {
 
+	/** Paint promises must resolve to renderable content. */
+	paint?: boolean
+
 	/** Append generated control-flow text. */
 	write(text: string): void
 
@@ -142,7 +145,7 @@ function buildAwait(node: HTMLNode, values: TS.Expression[], output: ControlFlow
 	let name = output.identifier()
 	let start = output.position()
 
-	output.write(`{let ${name}: Promise<unknown> = (`)
+	output.write(`{let ${name}: Promise<${output.paint ? 'import("lupos.paint").PaintResolvedContent' : 'unknown'}> = (`)
 	output.copy(promise)
 	output.write(');')
 	output.check(start, promise)

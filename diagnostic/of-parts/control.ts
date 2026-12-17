@@ -5,9 +5,9 @@ import {LUPOS_FLOW_CONTROL_TAGS} from '../../complete-data'
 import {DiagnosticCode} from '../codes'
 
 
-/** Paint has no browser-only flow controls or slot attributes. */
+/** Controls supported by the paint emitter. */
 const PAINT_CONTROLS = new Set([
-	'lu:if', 'lu:elseif', 'lu:else', 'lu:for', 'lu:keyed', 'lu:switch', 'lu:case', 'lu:default', 'lu:cache', 'slot',
+	'lu:if', 'lu:elseif', 'lu:else', 'lu:for', 'lu:keyed', 'lu:switch', 'lu:case', 'lu:default', 'lu:cache', 'lu:await', 'slot',
 ])
 
 
@@ -35,11 +35,17 @@ export function diagnosePaintControls(template: TemplateBasis, modifier: Diagnos
 			report(start, end, '<lu:cache> requires a single template expression.')
 		}
 
+		let named = false
 		let condition = false
 		let cache = false
 		let cacheable = tag === 'lu:if' || tag === 'lu:keyed' || tag === 'lu:switch'
 		for (let attr of node.attrs ?? []) {
-			if (cacheable && attr.name === 'cache' && !cache && attr.value === null) {
+			if (tag === 'slot' && attr.name === 'name' && !named && attr.value?.trim()
+				&& !TemplateSlotPlaceholder.hasSlotIndex(attr.value)
+			) {
+				named = true
+			}
+			else if (cacheable && attr.name === 'cache' && !cache && attr.value === null) {
 				cache = true
 			}
 			else if (tag !== 'slot' && tag !== 'lu:cache' && !condition
