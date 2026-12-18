@@ -1,4 +1,4 @@
-import {LUPOS_BINDING_MODIFIERS} from '../complete-data'
+import {isGestureEventName, LUPOS_BINDING_MODIFIERS} from '../complete-data'
 import {HTMLAttribute, HTMLNode, HTMLNodeType, TemplateSlotPlaceholder} from '../html-syntax'
 import {getPaintBindingArguments, getPaintElementInfo, isPaintBinding, rendersPaintContent, TemplateBasis} from '../template'
 import {DiagnosticCode} from './codes'
@@ -96,7 +96,7 @@ export function diagnosePaint(template: TemplateBasis, modifier: DiagnosticModif
 					error(attr.nameStart, attr.end, 'A conditional paint binding requires a guard expression.')
 				}
 			}
-			else if (/^@[\w-]+(?:\.[^.]*)*$/.test(attr.name)) {
+			else if (/^@[\w-]+(?::[\w-]+)?(?:\.[^.]*)*$/.test(attr.name)) {
 				let [name, ...modifiers] = attr.name.slice(1).split('.')
 				checkModifiers(attr, name, modifiers)
 
@@ -118,7 +118,7 @@ export function diagnosePaint(template: TemplateBasis, modifier: DiagnosticModif
 	function checkModifiers(attr: HTMLAttribute, name: string | undefined, modifiers: string[]) {
 		let mouse = !name || /^(?:click|dblclick|contextmenu|mouse(?:down|up|move|over|out|enter|leave)|pointer(?:down|up|move|over|out|enter|leave|cancel)|(?:got|lost)pointercapture)$/.test(name)
 		let wheel = !name || name === 'wheel'
-		let interaction = mouse || wheel || /^touch(?:start|move|end|cancel)$/.test(name!)
+		let interaction = mouse || wheel || !!name && isGestureEventName(name) || /^touch(?:start|move|end|cancel)$/.test(name!)
 		let seen = new Set<string>()
 
 		for (let value of modifiers) {

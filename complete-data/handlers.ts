@@ -1,5 +1,5 @@
 import {LUPOS_BINDING_MODIFIERS} from './lupos-binding-modifiers'
-import {LUPOS_SIMULATED_EVENTS} from './lupos-simulated-events'
+import {LUPOS_GESTURE_EVENTS} from './lupos-gesture-events'
 
 
 /** 
@@ -58,7 +58,13 @@ export function getBindingModifierCompletionItems(mainName: string, modifiers: s
 }
 
 
-/** Test whether an event name represents a simulated event. */
-export function isSimulatedEventName(name: string): boolean {
-	return !!LUPOS_SIMULATED_EVENTS.find(item => item.name === name)
+/** Test whether an event name represents a gesture event. */
+export function isGestureEventName(name: string): boolean {
+	return !!LUPOS_GESTURE_EVENTS.find(item => item.name === name)
+}
+
+
+/** These modifiers require the host element even when a component declares the same event. */
+export function requiresEventHost(modifiers: readonly string[] | null): boolean {
+	return !!modifiers && (modifiers.includes('native') || modifiers.includes('stop'))
 }

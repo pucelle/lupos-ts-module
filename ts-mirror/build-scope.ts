@@ -7,7 +7,7 @@ import {buildBinding} from './build-binding'
 import {buildProperty} from './build-property'
 import {buildEvent} from './build-event'
 import {buildElementExpression} from './build-element'
-import {LUPOS_KNOWN_INTERNAL_BINDINGS} from '../complete-data'
+import {LUPOS_KNOWN_INTERNAL_BINDINGS, requiresEventHost} from '../complete-data'
 import {MirrorInsertion, RelativeMapping, MirrorCheck} from './insertion-types'
 
 
@@ -260,7 +260,7 @@ export function buildScope(parts: TemplatePart[], template: TemplateBasis, analy
 			let beComponentEvent = !!component && (paint || part.namePrefix === '@@')
 
 			// A native listener always receives the host element's event.
-			if (component && !beComponentEvent && !part.modifiers?.includes('native')) {
+			if (component && !beComponentEvent && !requiresEventHost(part.modifiers)) {
 				let declarations = template.resolveComponentDeclarations(part.node.tagName!)
 				
 				beComponentEvent = [...declarations].some(declaration => {

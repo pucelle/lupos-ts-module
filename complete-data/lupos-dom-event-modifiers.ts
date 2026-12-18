@@ -105,7 +105,7 @@ export const LUPOS_DOM_EVENT_MODIFIERS: Record<EventCategory, CompletionDataItem
 		{name: 'self', description: 'Trigger event only when event target is current element, not descendant elements.'},
 		{name: 'once', description: 'Trigger event for only once.'},
 		{name: 'prevent', description: 'Prevents default action for event.'},
-		{name: 'stop', description: 'Stops event propagation.'},
+		{name: 'stop', description: 'Listen directly on the element and stop propagation after filters match.'},
 		{name: 'passive', description: 'Browser will not wait listener to execute completed before painting.'},
 	],
 	//controlKey: ControlKeys.map(key => ({name: key, description: ''})),

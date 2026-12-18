@@ -1,5 +1,5 @@
 import {Analyzer} from '../../analyzer'
-import {findCompletionDataItem, isSimulatedEventName, LUPOS_DOM_EVENT_CATEGORIES, LUPOS_DOM_EVENT_MODIFIERS} from '../../complete-data'
+import {findCompletionDataItem, isGestureEventName, LUPOS_DOM_EVENT_CATEGORIES, LUPOS_DOM_EVENT_MODIFIERS, requiresEventHost} from '../../complete-data'
 import {TemplateSlotPlaceholder} from '../../html-syntax'
 import {TemplateBasis, TemplatePart, TemplatePartPiece, TemplatePartPieceType} from '../../template'
 import {DiagnosticCode} from '../codes'
@@ -28,14 +28,26 @@ export function diagnoseEvent(
 	if (piece.type === TemplatePartPieceType.Modifier) {
 		let modifierIndex = piece.modifierIndex!
 		let modifierValue = modifiers[modifierIndex]
-		let native = modifiers.includes('native')
+		let host = !comEvent || requiresEventHost(modifiers)
 
-		if (modifierValue === 'native' && (part.namePrefix === '@@' || isSimulatedEventName(mainName))) {
+		if (modifierValue === 'native' && (part.namePrefix === '@@' || isGestureEventName(mainName))) {
 			modifier.add(start, length, DiagnosticCode.NotAssignable, "Modifier 'native' requires a DOM event with a single @.")
 			return
 		}
 
-		if ((!comEvent || native) && part.namePrefix === '@') {
+		if (modifierValue === 'stop' && part.namePrefix === '@@') {
+			modifier.add(start, length, DiagnosticCode.NotAssignable, "Modifier 'stop' requires a host event with a single @.")
+			return
+		}
+
+		if (host && part.namePrefix === '@' && isGestureEventName(mainName)) {
+			if (!['once', 'self', 'stop', 'prevent'].includes(modifierValue) || modifiers.indexOf(modifierValue) !== modifierIndex) {
+				modifier.add(start, length, DiagnosticCode.NotAssignable, `Invalid gesture modifier '${modifierValue}'.`)
+			}
+			return
+		}
+
+		if (host && part.namePrefix === '@') {
 
 			// `.passive`, `.stop`, ...
 			let beGlobal = !!findCompletionDataItem(LUPOS_DOM_EVENT_MODIFIERS.global, modifierValue)
