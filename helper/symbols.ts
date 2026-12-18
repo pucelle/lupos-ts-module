@@ -10,20 +10,25 @@ export function createSymbolHelpers(ts: typeof TS, core: HelperCore, context: He
 	const AliasedSymbolCache: WeakMap<TS.Node, TS.Symbol | null> = new WeakMap()
 	const ResolvedImportCache: WeakMap<TS.Node, ResolvedImportNames | null> = new WeakMap()
 
+	/** Library membership is intrinsic to the declaration for this Program. */
+	let libraryDeclarations = new WeakMap<TS.Declaration, boolean>()
+
 	/** Symbol and declaration resolution helpers. */
 	const symbol = {
 
 		/** Check whether node resolve result declared in typescript library. */
-		isOfTypescriptLib(rawNode: TS.Node): boolean {
-
-			// Like `this.el.style.display`
-			let decl = symbol.resolveDeclaration(rawNode)
+		isOfTypescriptLib(rawNode: TS.Node, decl: TS.Declaration | undefined = symbol.resolveDeclaration(rawNode)): boolean {
 			if (!decl) {
 				return false
 			}
 
-			let fileName = decl.getSourceFile().fileName
-			return /\/typescript\/lib\//.test(fileName)
+			let library = libraryDeclarations.get(decl)
+			if (library === undefined) {
+				library = /\/typescript\/lib\//.test(decl.getSourceFile().fileName)
+				libraryDeclarations.set(decl, library)
+			}
+
+			return library
 		},
 
 		/** Test whether a node has an import name and located at a module. */

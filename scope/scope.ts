@@ -14,7 +14,12 @@ export class Scope {
 	readonly ts: typeof TS
 
 	/** All variables declared here, by `variable name -> declaration`. */
-	protected variables: Map<string, TS.Declaration | TS.Identifier | null> = new Map()
+	private localVariables?: Map<string, TS.Declaration | TS.Identifier | null>
+
+	/** Empty scopes need no storage until a name is declared or reserved. */
+	protected get variables() {
+		return this.localVariables ??= new Map<string, TS.Declaration | TS.Identifier | null>()
+	}
 
 	constructor(node: ScopeNode, parent: Scope | null, helper: Helper) {
 		this.node = node
@@ -26,17 +31,19 @@ export class Scope {
 	/** Visit a descendant node. */
 	visitNode(node: TS.Node) {
 
-		// Variable declaration.
-		if (this.ts.isVariableDeclaration(node)) {
-			for (let {name} of this.helper.variable.walkDeconstructedDeclarationItems(node)) {
-				this.setLocalVariable(name, node)
+		// Keep the same raw name spelling as the destructuring walker.
+		if (this.ts.isVariableDeclaration(node) || this.ts.isParameter(node)) {
+			if (this.ts.isIdentifier(node.name)) {
+				this.setLocalVariable(this.helper.getFullText(node.name), node)
 			}
-		}
+			else {
+				let items = this.ts.isVariableDeclaration(node)
+					? this.helper.variable.walkDeconstructedDeclarationItems(node)
+					: this.helper.parameter.walkDeconstructedDeclarationItems(node)
 
-		// Parameter declarations.
-		else if (this.ts.isParameter(node)) {
-			for (let {name} of this.helper.parameter.walkDeconstructedDeclarationItems(node)) {
-				this.setLocalVariable(name, node)
+				for (let {name} of items) {
+					this.setLocalVariable(name, node)
+				}
 			}
 		}
 
@@ -72,7 +79,7 @@ export class Scope {
 
 	/** Whether has declared a specified named local variable. */
 	hasLocalVariable(name: string): boolean {
-		return this.variables.has(name)
+		return this.localVariables?.has(name) ?? false
 	}
 
 	/** Set an local variable. */
@@ -85,7 +92,7 @@ export class Scope {
 	 * Will try to find from ancestral scope.
 	 */
 	hasVariable(name: string): boolean {
-		if (this.variables.has(name)) {
+		if (this.localVariables?.has(name)) {
 			return true
 		}
 
@@ -98,8 +105,8 @@ export class Scope {
 
 	/** Try get raw declaration by it's variable name. */
 	getVariableDeclaredOrReferenced(name: string): TS.Declaration | undefined {
-		if (this.variables.has(name)) {
-			return this.variables.get(name) ?? undefined
+		if (this.localVariables?.has(name)) {
+			return this.localVariables.get(name) ?? undefined
 		}
 
 		if (this.parent) {

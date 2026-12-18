@@ -8,6 +8,7 @@ export function createTypeHelpers(ts: typeof TS, program: TS.Program, core: Help
 	const {access, symbol} = context
 
 	let typeChecker = program.getTypeChecker()
+	let readonlyProperties = new WeakMap<TS.Declaration, boolean>()
 	let templateTypeQuery: ((node: TS.Node) => {type: TS.Type, checker: TS.TypeChecker} | undefined) | undefined
 
 	/** Type part */
@@ -303,13 +304,22 @@ export function createTypeHelpers(ts: typeof TS, program: TS.Program, core: Help
 		},
 
 		/** Analysis whether the property declaration resolve from a node is readonly. */
-		isReadonly(node: TS.Node): boolean {
+		isReadonly(node: TS.Node, declarations: readonly TS.Declaration[] | undefined = symbol.resolveDeclarations(node)): boolean {
 
 			// `class A{readonly p}` -> `p` and `this['p']` are readonly.
 			// `interface A{readonly p}` -> `p` and `this['p']` are readonly.
-			let propDecl = symbol.resolveDeclaration(node, isPropertyLike) as TS.PropertySignature | TS.PropertyDeclaration | undefined
-			if (propDecl && propDecl.modifiers?.find((m: TS.ModifierLike) => m.kind === ts.SyntaxKind.ReadonlyKeyword)) {
-				return true
+			let propDecl = declarations?.find(isPropertyLike)
+			if (propDecl) {
+				let readonly = readonlyProperties.get(propDecl)
+				
+				if (readonly === undefined) {
+					readonly = !!propDecl.modifiers?.some(m => m.kind === ts.SyntaxKind.ReadonlyKeyword)
+					readonlyProperties.set(propDecl, readonly)
+				}
+
+				if (readonly) {
+					return true
+				}
 			}
 
 			// `a: Readonly<{p: 1}>` -> `a.p` is readonly, not observe.
@@ -357,7 +367,7 @@ export function createTypeHelpers(ts: typeof TS, program: TS.Program, core: Help
 				return type.types.map(t => types.splitUnionTypeToStringList(t)).flat()
 			}
 			else if (type.isStringLiteral()) {
-				return [types.getTypeFullText(type).replace(/['"]/g, '')]
+				return [type.value]
 			}
 			else {
 				return []

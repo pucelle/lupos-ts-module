@@ -267,9 +267,19 @@ export function createASTHelpers(ts: typeof TS, context: HelperGroupContext) {
 			return false
 		}
 
-		let typeText = types.getTypeFullText(type)
-		
-		return typeText === 'void' || typeText === 'Promise<void>'
+		if (type.flags & ts.TypeFlags.Void) {
+			return true
+		}
+
+		if (type.flags & (ts.TypeFlags.StringLike | ts.TypeFlags.NumberLike | ts.TypeFlags.BooleanLike
+			| ts.TypeFlags.BigIntLike | ts.TypeFlags.Never | ts.TypeFlags.Null | ts.TypeFlags.Undefined)
+		) {
+			return false
+		}
+
+		// Preserve checker formatting for aliases, unions and Promise signatures.
+		let text = types.getTypeFullText(type)
+		return text === 'void' || text === 'Promise<void>'
 	}
 
 	return {

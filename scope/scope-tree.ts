@@ -15,10 +15,7 @@ export class ScopeTree<S extends Scope = Scope> {
 	readonly helper: Helper
 	readonly ts: typeof TS
 
-	/** Scopes stack when parsing. */
-	protected stack: S[] = []
-
-	/** Current not in stack. */
+	/** Innermost scope being visited. */
 	protected current: S | null = null
 	
 	/** Current source file. */
@@ -54,30 +51,40 @@ export class ScopeTree<S extends Scope = Scope> {
 
 	/** Before entering child nodes. */
 	toChild(node: TS.Node) {
-		if (this.ts.isSourceFile(node)
-			|| this.helper.isFunctionLike(node)
-			|| this.ts.isForStatement(node)
-			|| this.ts.isForOfStatement(node)
-			|| this.ts.isForInStatement(node)
-			|| this.ts.isBlock(node)
-		) {
-			let parent = this.current
-			if (parent) {
-				this.stack.push(parent)
-			}
+		let kind = this.ts.SyntaxKind
+		
+		switch (node.kind) {
+			case kind.SourceFile:
+			case kind.Block:
+			case kind.ForStatement:
+			case kind.ForOfStatement:
+			case kind.ForInStatement:
+			case kind.MethodDeclaration:
+			case kind.MethodSignature:
+			case kind.FunctionDeclaration:
+			case kind.FunctionExpression:
+			case kind.GetAccessor:
+			case kind.Constructor:
+			case kind.ArrowFunction:
+				this.current = new this.Scope(node, this.current, this.helper)
+				this.scopeMap.set(node, this.current!)
+				break
 
-			this.current = new this.Scope(node, parent, this.helper)
-			this.scopeMap.set(node, this.current!)
-		}
-		else {
-			this.current!.visitNode(node)
+			case kind.VariableDeclaration:
+			case kind.Parameter:
+			case kind.ImportSpecifier:
+			case kind.ImportClause:
+			case kind.NamespaceImport:
+			case kind.ClassDeclaration:
+				this.current!.visitNode(node)
+				break
 		}
 	}
 
 	/** Exit self and enter parent. */
 	toParent(node: TS.Node) {
 		if (node === this.current?.node) {
-			this.current = this.stack.pop()!
+			this.current = this.current.parent as S | null
 		}
 	}
 

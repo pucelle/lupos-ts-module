@@ -11,36 +11,15 @@ export function createAssignmentHelpers(ts: typeof TS, context: HelperGroupConte
 		/** Whether be property assignment like `a = x`, `delete a.b`. */
 		isAssignment(node: TS.Node): node is AssignmentNode {
 			if (ts.isBinaryExpression(node)) {
-				return node.operatorToken.kind === ts.SyntaxKind.EqualsToken
-					|| node.operatorToken.kind === ts.SyntaxKind.PlusEqualsToken
-					|| node.operatorToken.kind === ts.SyntaxKind.MinusEqualsToken
-					|| node.operatorToken.kind === ts.SyntaxKind.AsteriskEqualsToken
-					|| node.operatorToken.kind === ts.SyntaxKind.AsteriskAsteriskEqualsToken
-					|| node.operatorToken.kind === ts.SyntaxKind.SlashEqualsToken
-					|| node.operatorToken.kind === ts.SyntaxKind.PercentEqualsToken
-					|| node.operatorToken.kind === ts.SyntaxKind.LessThanLessThanEqualsToken
-					|| node.operatorToken.kind === ts.SyntaxKind.GreaterThanGreaterThanEqualsToken
-					|| node.operatorToken.kind === ts.SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken
-					|| node.operatorToken.kind === ts.SyntaxKind.AmpersandEqualsToken
-					|| node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandEqualsToken
-					|| node.operatorToken.kind === ts.SyntaxKind.BarEqualsToken
-					|| node.operatorToken.kind === ts.SyntaxKind.BarBarEqualsToken
-					|| node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionEqualsToken
-					|| node.operatorToken.kind === ts.SyntaxKind.CaretEqualsToken
+				let operator = node.operatorToken.kind
+				return operator >= ts.SyntaxKind.FirstAssignment && operator <= ts.SyntaxKind.LastAssignment
 			}
-			else if (ts.isPostfixUnaryExpression(node)) {
-				return node.operator === ts.SyntaxKind.PlusPlusToken
-					|| node.operator === ts.SyntaxKind.MinusMinusToken
+			else if (ts.isPostfixUnaryExpression(node) || ts.isPrefixUnaryExpression(node)) {
+				return node.operator === ts.SyntaxKind.PlusPlusToken || node.operator === ts.SyntaxKind.MinusMinusToken
 			}
-			else if (ts.isPrefixUnaryExpression(node)) {
-				return node.operator === ts.SyntaxKind.PlusPlusToken
-					|| node.operator === ts.SyntaxKind.MinusMinusToken
+			else {
+				return ts.isDeleteExpression(node)
 			}
-			else if (ts.isDeleteExpression(node)) {
-				return true
-			}
-
-			return false
 		},
 
 		/** Like `a.b` of `a.b = 1`. */

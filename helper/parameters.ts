@@ -50,7 +50,7 @@ export function createParameterHelpers(ts: typeof TS, core: HelperCore, context:
 			params: TS.NodeArray<TS.ParameterDeclaration>
 		): Iterable<DeconstructedArgumentTypeItem> {
 			let paramIndex = 0
-			let param = params.length > paramIndex ? params[0] : undefined
+			let param: TS.ParameterDeclaration | undefined = params[0]
 
 			for (let arg of args) {
 
@@ -73,8 +73,7 @@ export function createParameterHelpers(ts: typeof TS, core: HelperCore, context:
 
 				// `function f(...p)`
 				if (param && !param.dotDotDotToken) {
-					paramIndex++
-					param = params.length > paramIndex ? params[0] : undefined
+					param = params[++paramIndex]
 				}
 			}
 		},
