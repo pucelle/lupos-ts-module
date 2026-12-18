@@ -13,7 +13,7 @@ export function analyzeLuposBindings(sourceFile: TS.SourceFile, helper: Helper):
 		if (helper.ts.isClassDeclaration(node)
 			&& node.name
 			&& (
-				helper.class.isImplementedOf(node, 'Binding', 'lupos.html')
+				helper.class.isImplementedOf(node, 'Binding', 'lupos')
 				|| LUPOS_KNOWN_INTERNAL_BINDING_NAMES_MAP.has(node.name.text)
 			)
 		) {

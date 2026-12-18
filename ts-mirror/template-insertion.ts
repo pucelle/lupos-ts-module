@@ -201,7 +201,7 @@ function buildTemplateChecks(
 		if (scope?.tagName === 'lu:cache' && template.tagName === 'paint') {
 			let index = getPaintCacheIndex(scope)
 			if (index !== null) {
-				text += '((_: import("lupos.paint").PaintTemplateResult | null | undefined) => {})(('
+				text += '((_: import("lupos.paint").PaintCompiledTemplateResult | null | undefined) => {})(('
 				copy(values[index])
 				text += '));'
 			}
@@ -259,7 +259,7 @@ function buildTemplateChecks(
 
 				checked.add(index)
 				if (content) {
-					text += '((_: import("lupos.paint").PaintContent) => {})(('
+					text += '((_: import("lupos.paint").PaintRenderResult) => {})(('
 					copy(values[index])
 					text += '));'
 				}

@@ -27,7 +27,7 @@ export function diagnoseBinding(
 		if (part.namePrefix === '?:') {
 			let implementsPart = true
 			if (binding) {
-				implementsPart = binding.declaration && helper.class.isImplementedOf(binding.declaration, 'Part', 'lupos.html')
+				implementsPart = binding.declaration && helper.class.isImplementedOf(binding.declaration, 'Part', 'lupos')
 			}
 			else if (LUPOS_KNOWN_INTERNAL_BINDINGS[mainName]) {
 				implementsPart = LUPOS_KNOWN_INTERNAL_BINDINGS[mainName].implementsPart

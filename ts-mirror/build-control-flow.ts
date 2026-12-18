@@ -145,7 +145,7 @@ function buildAwait(node: HTMLNode, values: TS.Expression[], output: ControlFlow
 	let name = output.identifier()
 	let start = output.position()
 
-	output.write(`{let ${name}: Promise<${output.paint ? 'import("lupos.paint").PaintResolvedContent' : 'unknown'}> = (`)
+	output.write(`{let ${name}: Promise<${output.paint ? 'import("lupos.paint").PaintPrimitiveRenderResult' : 'unknown'}> = (`)
 	output.copy(promise)
 	output.write(');')
 	output.check(start, promise)

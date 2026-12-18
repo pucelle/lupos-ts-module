@@ -1,6 +1,7 @@
 import type TS from 'typescript'
 import {HTMLNode, HTMLNodeType, TemplateSlotPlaceholder} from '../html-syntax'
 import type {TemplateBasis} from './template'
+import {identifyTemplateContentType} from './content-type'
 
 
 /** Resolve every possible element class, including constructors drawn from a loop. */
@@ -89,58 +90,6 @@ export function getPaintBindingArguments(template: TemplateBasis, value: TS.Expr
 
 /** Keep uncertain or heterogeneous inputs on the recursive runtime path. */
 export function getPaintContentType(template: TemplateBasis, value: TS.Expression) {
-	let {ts, types} = template.helper
-	let type = types.getMirroredType(value)
-	let checker = types.getMirroredTypeChecker(value)
-
-	let members = (type.isUnion() ? type.types : [type]).filter(item =>
-		!(item.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined))
-	)
-
-	let kinds = new Set(members.map(item => {
-		if (item.flags & (ts.TypeFlags.StringLike | ts.TypeFlags.NumberLike)) {
-			return 'Text'
-		}
-
-		if (types.isArrayType(item, checker) || checker.isTupleType(item)) {
-			let element = item.getNumberIndexType()
-			if (element) {
-				let kind = objectKind(element)
-				return kind ? kind + 'List' : null
-			}
-		}
-
-		return objectKind(item)
-	}))
-
-	return kinds.size === 1 ? [...kinds][0] : null
-
-	/** Every possible member must have the same runtime contract. */
-	function objectKind(input: TS.Type) {
-		let result: string | null = null
-		for (let type of input.isUnion() ? input.types : [input]) {
-			let declaration = type.getSymbol()?.declarations?.find(ts.isClassDeclaration)
-			if (!declaration) {
-				return null
-			}
-
-			let kind: string | null = null
-			for (let base of template.helper.class.walkSelfAndChainedSuper(declaration)) {
-				if (base.name?.text === 'PaintNode' || base.name?.text === 'PaintElement') {
-					kind = 'Node'
-				}
-				else if (base.name?.text === 'PaintTemplateResult') {
-					kind = 'TemplateResult'
-				}
-			}
-
-			if (!kind || result && kind !== result) {
-				return null
-			}
-			
-			result = kind
-		}
-
-		return result
-	}
+	let {types} = template.helper
+	return identifyTemplateContentType(template.helper, types.getMirroredType(value), 'paint', types.getMirroredTypeChecker(value))
 }
