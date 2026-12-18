@@ -257,13 +257,17 @@ export function buildScope(parts: TemplatePart[], template: TemplateBasis, analy
 				continue
 			}
 
-			let beComponentEvent = !!component && (
-				paint || part.namePrefix === '@@'
-					|| [...template.resolveComponentDeclarations(part.node.tagName!)].some(declaration => {
-						let candidate = analyzer.getComponentByDeclaration(declaration)
-						return !!candidate && !!analyzer.getComponentEvent(candidate, part.mainName!)
-					})
-			)
+			let beComponentEvent = !!component && (paint || part.namePrefix === '@@')
+
+			// A native listener always receives the host element's event.
+			if (component && !beComponentEvent && !part.modifiers?.includes('native')) {
+				let declarations = template.resolveComponentDeclarations(part.node.tagName!)
+				
+				beComponentEvent = [...declarations].some(declaration => {
+					let candidate = analyzer.getComponentByDeclaration(declaration)
+					return !!candidate && !!analyzer.getComponentEvent(candidate, part.mainName!)
+				})
+			}
 
 			appendCheck(buildEvent(part, template, component?.instanceName, beComponentEvent), part)
 		}

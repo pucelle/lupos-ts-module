@@ -1,5 +1,5 @@
 import {Analyzer} from '../../analyzer'
-import {findCompletionDataItem, LUPOS_DOM_EVENT_CATEGORIES, LUPOS_DOM_EVENT_MODIFIERS} from '../../complete-data'
+import {findCompletionDataItem, isSimulatedEventName, LUPOS_DOM_EVENT_CATEGORIES, LUPOS_DOM_EVENT_MODIFIERS} from '../../complete-data'
 import {TemplateSlotPlaceholder} from '../../html-syntax'
 import {TemplateBasis, TemplatePart, TemplatePartPiece, TemplatePartPieceType} from '../../template'
 import {DiagnosticCode} from '../codes'
@@ -26,10 +26,17 @@ export function diagnoseEvent(
 
 	// Validate modifiers, `@click.xxx`.
 	if (piece.type === TemplatePartPieceType.Modifier) {
-		if (!comEvent && part.namePrefix === '@') {
-			let modifierIndex = piece.modifierIndex!
-			let modifierValue = modifiers[modifierIndex]
-	
+		let modifierIndex = piece.modifierIndex!
+		let modifierValue = modifiers[modifierIndex]
+		let native = modifiers.includes('native')
+
+		if (modifierValue === 'native' && (part.namePrefix === '@@' || isSimulatedEventName(mainName))) {
+			modifier.add(start, length, DiagnosticCode.NotAssignable, "Modifier 'native' requires a DOM event with a single @.")
+			return
+		}
+
+		if ((!comEvent || native) && part.namePrefix === '@') {
+
 			// `.passive`, `.stop`, ...
 			let beGlobal = !!findCompletionDataItem(LUPOS_DOM_EVENT_MODIFIERS.global, modifierValue)
 	

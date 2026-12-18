@@ -40,6 +40,10 @@ export const LUPOS_SIMULATED_EVENTS: CompletionDataItem[] = [
 		description: 'After fingers leave touch screen and pinch transform end.',
 	},
 	{
+		name: 'slide:translate',
+		description: 'Report finger movement during a slide.',
+	},
+	{
 		name: 'slide',
 		description: 'After finger slides at a specific direction on a touch screen.',
 	},

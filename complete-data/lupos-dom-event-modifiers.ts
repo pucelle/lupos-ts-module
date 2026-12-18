@@ -100,6 +100,7 @@ const KEY_CODES = [
 
 export const LUPOS_DOM_EVENT_MODIFIERS: Record<EventCategory, CompletionDataItem[]> = {
 	global: [
+		{name: 'native', description: 'Listen directly on the DOM element without document delegation.'},
 		{name: 'capture', description: 'Trigger event only on capture phase, not bubble phase.'},
 		{name: 'self', description: 'Trigger event only when event target is current element, not descendant elements.'},
 		{name: 'once', description: 'Trigger event for only once.'},
