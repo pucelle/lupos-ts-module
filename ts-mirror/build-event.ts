@@ -20,7 +20,7 @@ export function buildEvent(
 
 	let text = beComponentEvent
 		? `${componentName}.on(`
-		: `new (null! as typeof import("lupos.html").on)(${element}, ${context}).update(`
+		: `new (null! as typeof import("lupos.html").OnBinding)(${element}, ${context}).update(`
 
 	let mappings: RelativeMapping[] = []
 	// Paint event identifiers exclude the synthetic quotes of the registration call.
@@ -37,21 +37,7 @@ export function buildEvent(
 		capabilities: ALL_CAPABILITIES
 	})
 
-	text += ', '
-
-	if (!beComponentEvent) {
-
-		// The binding's handler union cannot contextually type DOM callbacks.
-		let name = JSON.stringify(part.mainName)
-
-		text += `(($handler: (${name} extends keyof GlobalEventHandlersEventMap`
-			+ ` ? (event: GlobalEventHandlersEventMap[Extract<${name}, keyof GlobalEventHandlersEventMap>]) => void`
-			+ ` : ${name} extends keyof WindowEventHandlersEventMap`
-			+ ` ? (event: WindowEventHandlersEventMap[Extract<${name}, keyof WindowEventHandlersEventMap>]) => void`
-			+ ' : import("lupos.html").EventHandlerMixed) | null) => $handler)('
-	}
-
-	text += '('
+	text += ', ('
 
 	let value = template.getPartUniqueValue(part)
 
@@ -79,9 +65,6 @@ export function buildEvent(
 
 	if (beComponentEvent) {
 		text += `, ${context}`
-	}
-	else {
-		text += ')'
 	}
 
 	// Modifier names retain the structural validator's category-specific rules.

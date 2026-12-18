@@ -237,7 +237,10 @@ export function buildScope(parts: TemplatePart[], template: TemplateBasis, analy
 				componentByNode.get(part.node)?.instanceName, previousBindings.get(part.node), createIdentifier)
 
 			appendCheck(check, part)
-			previousBindings.set(part.node, instanceName)
+			
+			if (template.tagName !== 'paint' || part.mainName !== 'ref') {
+				previousBindings.set(part.node, instanceName)
+			}
 		}
 	}
 

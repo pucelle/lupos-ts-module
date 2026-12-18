@@ -95,7 +95,26 @@ export function getPaintContentType(template: TemplateBasis, value: TS.Expressio
 }
 
 
-/** Paint supports lexical bindings and modifiers on its built-in transition binding. */
+/** Distinguish an assignable destination from a method or callable property. */
+export function getPaintRefAssignment(template: TemplateBasis, value: TS.Expression) {
+	let {helper} = template
+	let {ts} = helper
+
+	while (ts.isParenthesizedExpression(value) || ts.isNonNullExpression(value)) {
+		value = value.expression
+	}
+
+	if (helper.access.isAccess(value) || helper.isVariableIdentifier(value)) {
+		if (!helper.types.typeOf(value).getNonNullableType().getCallSignatures().length) {
+			return value
+		}
+	}
+	
+	return undefined
+}
+
+
+/** Only built-in bindings accept modifier suffixes. */
 export function isPaintBinding(name: string) {
-	return /^\??:[$A-Z_a-z][$\w]*$/.test(name) || /^\??:transition\./.test(name)
+	return /^\??:[$A-Z_a-z][$\w]*$/.test(name) || /^\??:(?:transition|ref|on|props)\./.test(name)
 }

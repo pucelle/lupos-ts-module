@@ -1,6 +1,6 @@
 import {LUPOS_BINDING_MODIFIERS} from '../complete-data'
-import {HTMLNode, HTMLNodeType, TemplateSlotPlaceholder} from '../html-syntax'
-import {getPaintElementInfo, isPaintBinding, rendersPaintContent, TemplateBasis} from '../template'
+import {HTMLAttribute, HTMLNode, HTMLNodeType, TemplateSlotPlaceholder} from '../html-syntax'
+import {getPaintBindingArguments, getPaintElementInfo, isPaintBinding, rendersPaintContent, TemplateBasis} from '../template'
 import {DiagnosticCode} from './codes'
 import {DiagnosticModifier} from './diagnostic-modifier'
 import {diagnosePaintControls} from './of-parts/control'
@@ -22,6 +22,8 @@ export function diagnosePaint(template: TemplateBasis, modifier: DiagnosticModif
 		}
 
 		let seen = new Set<string>()
+		let hasBinding = false
+
 		for (let attr of node.attrs ?? []) {
 			if (seen.has(attr.name)) {
 				error(attr.nameStart, attr.nameEnd, `Duplicate paint attribute '${attr.name}'.`)
@@ -40,7 +42,45 @@ export function diagnosePaint(template: TemplateBasis, modifier: DiagnosticModif
 			}
 			else if (isPaintBinding(attr.name)) {
 				let [binding, ...modifiers] = attr.name.split('.')
-				if (binding.endsWith(':transition')) {
+				let conditional = binding.startsWith('?')
+				let name = binding.slice(conditional ? 2 : 1)
+				
+				let index = attr.value && !attr.quoted && TemplateSlotPlaceholder.isCompleteSlotIndex(attr.value)
+					? TemplateSlotPlaceholder.getUniqueSlotIndex(attr.value) : null
+				
+				let args = index === null ? [] : getPaintBindingArguments(template, template.valueNodes[index])
+				let count = args.length - Number(conditional)
+				
+				if (name === 'ref') {
+					if (conditional || count !== 1 || modifiers.length && attr.name !== ':ref.binding') {
+						error(attr.nameStart, attr.end, 'Use :ref or :ref.binding with one assignment or callback.')
+					}
+					else if (modifiers.length && !hasBinding) {
+						error(attr.nameStart, attr.nameEnd, ':ref.binding requires a preceding binding on this element.')
+					}
+					continue
+				}
+
+				hasBinding = true
+
+				if (name === 'props') {
+					if (count !== 1 || modifiers.length || seen.has(conditional ? ':props' : '?:props')) {
+						error(attr.nameStart, attr.end, 'Use one :props binding with a single property bag.')
+					}
+				}
+				else if (name === 'on') {
+					if (count < 2 || count > 4) {
+						error(attr.nameStart, attr.end, ':on requires an event name and a handler, optionally followed by options and modifiers.')
+					}
+					let event = args[Number(conditional)]
+					if (event && modifiers.length) {
+						let type = template.helper.types.getMirroredType(event)
+						for (let member of type.isUnion() ? type.types : [type]) {
+							checkModifiers(attr, member.isStringLiteral() ? member.value : undefined, modifiers)
+						}
+					}
+				}
+				else if (name === 'transition') {
 					let groups = new Set<number>()
 					for (let name of modifiers) {
 						let group = LUPOS_BINDING_MODIFIERS.transition.find(item => item.name === name)?.group
@@ -52,11 +92,14 @@ export function diagnosePaint(template: TemplateBasis, modifier: DiagnosticModif
 					}
 				}
 
-				if (attr.name.startsWith('?') && (!attr.value || attr.quoted || !TemplateSlotPlaceholder.isCompleteSlotIndex(attr.value))) {
+				if (conditional && index === null) {
 					error(attr.nameStart, attr.end, 'A conditional paint binding requires a guard expression.')
 				}
 			}
-			else if (/^@[\w-]+$/.test(attr.name)) {
+			else if (/^@[\w-]+(?:\.[^.]*)*$/.test(attr.name)) {
+				let [name, ...modifiers] = attr.name.slice(1).split('.')
+				checkModifiers(attr, name, modifiers)
+
 				if (!attr.value || attr.quoted || !TemplateSlotPlaceholder.isCompleteSlotIndex(attr.value)) {
 					error(attr.nameStart, attr.end, 'A paint event requires a single handler expression.')
 				}
@@ -70,6 +113,33 @@ export function diagnosePaint(template: TemplateBasis, modifier: DiagnosticModif
 			checkChildren(node, seen)
 		}
 	})
+
+	/** Check only Paint propagation and input filters. Custom events support once. */
+	function checkModifiers(attr: HTMLAttribute, name: string | undefined, modifiers: string[]) {
+		let mouse = !name || /^(?:click|dblclick|contextmenu|mouse(?:down|up|move|over|out|enter|leave)|pointer(?:down|up|move|over|out|enter|leave|cancel)|(?:got|lost)pointercapture)$/.test(name)
+		let wheel = !name || name === 'wheel'
+		let interaction = mouse || wheel || /^touch(?:start|move|end|cancel)$/.test(name!)
+		let seen = new Set<string>()
+
+		for (let value of modifiers) {
+			let control = value.endsWith('+')
+			let direction = value === 'up' || value === 'down'
+			let group = control ? 'control' : direction ? 'direction' : value
+			
+			let valid = value === 'once'
+				|| interaction && ['stop', 'prevent', 'self'].includes(value)
+				|| wheel && direction
+				|| mouse && ['left', 'middle', 'right', 'main', 'auxiliary', 'secondary'].includes(value)
+				|| mouse && control && /^(Ctrl\+)?(Alt\+)?(Shift\+)?$/.test(value)
+
+			if (!valid || seen.has(group)) {
+				error(attr.nameStart, attr.nameEnd, `Invalid or conflicting paint event modifier '${value}'.`)
+				break
+			}
+			
+			seen.add(group)
+		}
+	}
 
 	/** Text has one scalar input. Only groups can receive actual child nodes. */
 	function checkChildren(node: HTMLNode, attributes: Set<string>) {

@@ -260,10 +260,15 @@ export class Analyzer {
 	}
 
 	/** 
-	 * Get binding by name and template.
-	 * Binding class must be imported.
+	 * Resolve built-ins before lexical bindings, as in template emission.
 	 */
 	getBindingByName(name: string, template: TemplateBasis): LuposBinding | undefined {
+		// Internal bindings like `:class`.
+		let internal = (template.tagName === 'paint' ? PAINT_INTERNAL_BINDINGS : LUPOS_KNOWN_INTERNAL_BINDINGS)[name]
+		if (internal) {
+			return this.getWorkspaceBindingsByName(name)?.find(binding => binding.declaration.name?.text === internal.name)
+		}
+
 		let ts = this.helper.ts
 		let bindingClassDeclOrRef = template.getReferenceByName(name)
 
@@ -283,12 +288,6 @@ export class Analyzer {
 		// Local declaration or reference.
 		if (bindingClass) {
 			return this.getBindingByDeclaration(bindingClass)
-		}
-
-		// Internal bindings like `:class`.
-		let internal = (template.tagName === 'paint' ? PAINT_INTERNAL_BINDINGS : LUPOS_KNOWN_INTERNAL_BINDINGS)[name]
-		if (internal) {
-			return this.getWorkspaceBindingsByName(name)?.find(binding => binding.declaration.name?.text === internal.name)
 		}
 
 		return undefined

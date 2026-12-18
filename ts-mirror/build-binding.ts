@@ -2,7 +2,7 @@ import type TS from 'typescript'
 import {Analyzer} from '../analyzer'
 import {LUPOS_KNOWN_INTERNAL_BINDINGS, PAINT_INTERNAL_BINDINGS} from '../complete-data'
 import {TemplateSlotPlaceholder} from '../html-syntax'
-import {getPaintBindingArguments, TemplateBasis, TemplatePart} from '../template'
+import {getPaintBindingArguments, getPaintRefAssignment, TemplateBasis, TemplatePart} from '../template'
 import {ALL_CAPABILITIES, MirrorCheck, RelativeMapping} from './mirror-builder'
 import {buildElementExpression, buildElementType} from './build-element'
 
@@ -61,7 +61,11 @@ export function buildBinding(
 		|| helper.isVariableIdentifier(refValue) && !!helper.symbol.resolveDeclaration(refValue, ts.isVariableDeclaration)
 	)
 
-	if (!paint && name === 'ref') {
+	if (paint && name === 'ref' && rawValue) {
+		refValue = getPaintRefAssignment(template, rawValue) ?? null
+		refAssignment = !!refValue
+	}
+	else if (!paint && name === 'ref') {
 		let beComponent = TemplateSlotPlaceholder.isComponent(tagName)
 
 		if (refValue && beComponent && /^\w*?Element$/.test(types.getTypeFullText(types.typeOf(refValue)))) {
@@ -85,7 +89,7 @@ export function buildBinding(
 
 	writeConstructor()
 
-	if (!paint && name === 'ref') {
+	if (name === 'ref') {
 		writeReference()
 	}
 	else {
@@ -206,7 +210,7 @@ export function buildBinding(
 
 			// Contextually type inline callbacks with the actual referenced object.
 			let callbackName = createIdentifier()
-			text += `((${callbackName}: (value: typeof ${targetName}) => void) => ${callbackName}(${targetName}))(`
+			text += `((${callbackName}: (value: typeof ${targetName}${paint ? " | null" : ""}) => void) => ${callbackName}(${targetName}))(`
 			writeValue(parameters[0])
 			text += ');'
 		}
