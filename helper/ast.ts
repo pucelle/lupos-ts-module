@@ -62,6 +62,7 @@ export function createASTHelpers(ts: typeof TS, context: HelperGroupContext) {
 				|| ts.isGetAccessorDeclaration(node)
 				|| ts.isSetAccessorDeclaration(node)
 				|| ts.isImportSpecifier(node)
+				|| ts.isImportClause(node)
 			)
 			&& node.name
 			&& ts.isIdentifier(node.name)

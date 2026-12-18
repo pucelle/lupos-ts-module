@@ -57,8 +57,8 @@ export interface HTMLAttribute {
 
 export class HTMLNode {
 
-	/** Index into the named component constructors of this template. */
-	hydrationComponentIndex?: number
+	/** Declaration hash for a statically resolved component host. */
+	hydrationHash?: string
 
 	readonly type: HTMLNodeType
 	readonly tagName: string | undefined
@@ -371,8 +371,7 @@ export class HTMLNode {
 		// For hydration identify as component.
 		// Can't directly set this to node attribute, or will be compiled to `$com.el.setAttribute('com', '')`.
 		if (forHTMLOutput && TemplateSlotPlaceholder.isComponent(this.tagName!)) {
-			let index = this.hydrationComponentIndex
-			joined.push(index === undefined ? 'com' : 'com="' + index + '"')
+			joined.push(this.hydrationHash ? 'com="' + this.hydrationHash + '"' : 'com')
 		}
 
 		return joined.map(v => ' ' + v).join('')
