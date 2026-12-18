@@ -93,3 +93,9 @@ export function getPaintContentType(template: TemplateBasis, value: TS.Expressio
 	let {types} = template.helper
 	return identifyTemplateContentType(template.helper, types.getMirroredType(value), 'paint', types.getMirroredTypeChecker(value))
 }
+
+
+/** Paint supports lexical bindings and modifiers on its built-in transition binding. */
+export function isPaintBinding(name: string) {
+	return /^\??:[$A-Z_a-z][$\w]*$/.test(name) || /^\??:transition\./.test(name)
+}

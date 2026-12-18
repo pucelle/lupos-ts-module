@@ -1,5 +1,6 @@
+import {LUPOS_BINDING_MODIFIERS} from '../complete-data'
 import {HTMLNode, HTMLNodeType, TemplateSlotPlaceholder} from '../html-syntax'
-import {getPaintElementInfo, rendersPaintContent, TemplateBasis} from '../template'
+import {getPaintElementInfo, isPaintBinding, rendersPaintContent, TemplateBasis} from '../template'
 import {DiagnosticCode} from './codes'
 import {DiagnosticModifier} from './diagnostic-modifier'
 import {diagnosePaintControls} from './of-parts/control'
@@ -37,7 +38,20 @@ export function diagnosePaint(template: TemplateBasis, modifier: DiagnosticModif
 					error(attr.nameStart, attr.end, 'A named slot must be a direct child of a component that renders content.')
 				}
 			}
-			else if (/^\??:[$A-Z_a-z][$\w]*$/.test(attr.name)) {
+			else if (isPaintBinding(attr.name)) {
+				let [binding, ...modifiers] = attr.name.split('.')
+				if (binding.endsWith(':transition')) {
+					let groups = new Set<number>()
+					for (let name of modifiers) {
+						let group = LUPOS_BINDING_MODIFIERS.transition.find(item => item.name === name)?.group
+						if (!group || groups.has(group)) {
+							error(attr.nameStart, attr.nameEnd, `Invalid or conflicting transition modifier '${name}'.`)
+							break
+						}
+						groups.add(group)
+					}
+				}
+
 				if (attr.name.startsWith('?') && (!attr.value || attr.quoted || !TemplateSlotPlaceholder.isCompleteSlotIndex(attr.value))) {
 					error(attr.nameStart, attr.end, 'A conditional paint binding requires a guard expression.')
 				}

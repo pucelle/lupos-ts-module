@@ -31,7 +31,7 @@ export function createLuposBinding(node: TS.ClassDeclaration, helper: Helper): L
 	let sourceFile = node.getSourceFile()
 
 	// `ClassBinding` -> `class`
-	if (sourceFile.fileName.includes('/lupos.html/')) {
+	if (/\/lupos\.(html|paint)\//.test(sourceFile.fileName)) {
 		name = LUPOS_KNOWN_INTERNAL_BINDING_NAMES_MAP.get(name) || name
 	}
 

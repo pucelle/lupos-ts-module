@@ -1,6 +1,6 @@
 import type TS from 'typescript'
 import {Analyzer} from '../analyzer'
-import {LUPOS_KNOWN_INTERNAL_BINDINGS} from '../complete-data'
+import {LUPOS_KNOWN_INTERNAL_BINDINGS, PAINT_INTERNAL_BINDINGS} from '../complete-data'
 import {TemplateSlotPlaceholder} from '../html-syntax'
 import {getPaintBindingArguments, TemplateBasis, TemplatePart} from '../template'
 import {ALL_CAPABILITIES, MirrorCheck, RelativeMapping} from './mirror-builder'
@@ -23,7 +23,7 @@ export function buildBinding(
 	let name = part.mainName!
 	let modifiers = [...part.modifiers ?? []]
 	let paint = template.tagName === 'paint'
-	let internal = paint ? undefined : LUPOS_KNOWN_INTERNAL_BINDINGS[name]
+	let internal = (paint ? PAINT_INTERNAL_BINDINGS : LUPOS_KNOWN_INTERNAL_BINDINGS)[name]
 	let binding = paint ? undefined : analyzer.getBindingByName(name, template)
 	let fallbackStart = template.localOffsetToGlobal(attr.nameStart)
 	let fallbackEnd = template.localOffsetToGlobal(attr.nameEnd)
@@ -118,7 +118,7 @@ export function buildBinding(
 	function writeConstructor() {
 		text += `let ${localInstance} = `
 
-		if (paint) {
+		if (paint && !internal) {
 			// The constructor may omit unused trailing arguments. Preserve its concrete update signature.
 			let owner = template.component ? 'this' : 'unknown'
 			text += `(<B,>(Ctor: new (node: typeof ${element}, owner: ${owner}) => B) => new Ctor(${element}, ${context}))(`
@@ -128,7 +128,7 @@ export function buildBinding(
 		}
 
 		if (internal) {
-			text += '(null! as typeof import("lupos.html").'
+			text += paint ? '(null! as typeof import("lupos.paint").' : '(null! as typeof import("lupos.html").'
 		}
 
 		let nameStart = text.length
@@ -143,7 +143,7 @@ export function buildBinding(
 			capabilities: ALL_CAPABILITIES
 		})
 
-		if (paint) {
+		if (paint && !internal) {
 			text += ');'
 			return
 		}
@@ -154,8 +154,8 @@ export function buildBinding(
 
 		// Add a element type connect in the transition binding,
 		// to avoid some narrower element transition result like `fold()` cause type errors.
-		if (internal?.name === 'TransitionBinding') {
-			text += `<${buildElementType(part.node, template)}>`
+		if (internal && name === 'transition') {
+			text += paint ? `<typeof ${element}>` : `<${buildElementType(part.node, template)}>`
 		}
 
 		let constructorParameters = binding && helper.class.getConstructorParameters(binding.declaration, true)

@@ -5,7 +5,7 @@ import {analyzeLuposBindings, createLuposBinding} from './bindings'
 import {Helper, helperOfContext} from '../helper'
 import {ListMap, TwoWayListMap} from '../utils'
 import {TemplateBasis} from '../template'
-import {LUPOS_KNOWN_INTERNAL_BINDINGS} from '../complete-data'
+import {LUPOS_KNOWN_INTERNAL_BINDINGS, PAINT_INTERNAL_BINDINGS} from '../complete-data'
 
 
 /** 
@@ -286,8 +286,9 @@ export class Analyzer {
 		}
 
 		// Internal bindings like `:class`.
-		else if (LUPOS_KNOWN_INTERNAL_BINDINGS[name]) {
-			return this.getWorkspaceBindingsByName(name)?.[0]
+		let internal = (template.tagName === 'paint' ? PAINT_INTERNAL_BINDINGS : LUPOS_KNOWN_INTERNAL_BINDINGS)[name]
+		if (internal) {
+			return this.getWorkspaceBindingsByName(name)?.find(binding => binding.declaration.name?.text === internal.name)
 		}
 
 		return undefined
