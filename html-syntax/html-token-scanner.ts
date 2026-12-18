@@ -81,10 +81,10 @@ const IS_TAG_NAME = /[\w:$-]/g
 const IS_NOT_TAG_NAME = /[^\w:$-]/g
 
 /** Match attribute name. */
-const IS_ATTR_NAME = /[\w@:.?$-]/g
+const IS_ATTR_NAME = /[\w@:.?$+-]/g
 
 /** Match not attribute name. */
-const IS_NOT_ATTR_NAME = /[^\w@:.?$-]/g
+const IS_NOT_ATTR_NAME = /[^\w@:.?$+-]/g
 
 
 function isTagName(char: string): boolean {

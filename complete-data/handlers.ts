@@ -1,4 +1,5 @@
 import {LUPOS_BINDING_MODIFIERS} from './lupos-binding-modifiers'
+import {LUPOS_DOM_EVENT_MODIFIERS} from './lupos-dom-event-modifiers'
 import {LUPOS_GESTURE_EVENTS} from './lupos-gesture-events'
 
 
@@ -46,7 +47,7 @@ export function getBindingModifierCompletionItems(mainName: string, modifiers: s
 
 	// Make modifier completion items by names.
 	let items: CompletionDataItem[] = available.map(m => {
-		let luposBindingItem = LUPOS_BINDING_MODIFIERS[mainName].find(item => item.name === m)
+		let luposBindingItem = LUPOS_BINDING_MODIFIERS[mainName]?.find(item => item.name === m)
 
 		return {
 			name: m,
@@ -61,6 +62,41 @@ export function getBindingModifierCompletionItems(mainName: string, modifiers: s
 /** Test whether an event name represents a gesture event. */
 export function isGestureEventName(name: string): boolean {
 	return !!LUPOS_GESTURE_EVENTS.find(item => item.name === name)
+}
+
+
+/** Filters shared by gesture listeners on both hosts. */
+export const GESTURE_MODIFIERS = ['once', 'self', 'stop', 'prevent']
+
+
+/** Mouse and pointer events accept a single ordered combination of control keys. */
+const CONTROL_KEYS = ['Ctrl+', 'Alt+', 'Shift+', 'Ctrl+Alt+', 'Ctrl+Shift+', 'Alt+Shift+', 'Ctrl+Alt+Shift+']
+	.map(name => ({name, description: 'Require these modifier keys during the event.'}))
+
+
+/** Paint has no DOM registration phase. An unknown dynamic name can use any input filter. */
+export function getPaintEventModifiers(name: string | undefined): CompletionDataItem[] {
+	let mouse = !name || /^(?:click|dblclick|contextmenu|mouse(?:down|up|move|over|out|enter|leave)|pointer(?:down|up|move|over|out|enter|leave|cancel)|(?:got|lost)pointercapture)$/.test(name)
+	let wheel = !name || name === 'wheel'
+	let interaction = mouse || wheel || !!name && (isGestureEventName(name) || /^touch(?:start|move|end|cancel)$/.test(name))
+	let items = LUPOS_DOM_EVENT_MODIFIERS.global.filter(item =>
+		item.name === 'once' || interaction && GESTURE_MODIFIERS.includes(item.name))
+
+	if (mouse) {
+		items.push(...LUPOS_DOM_EVENT_MODIFIERS.mouse, ...CONTROL_KEYS)
+	}
+
+	if (wheel) {
+		items.push(...LUPOS_DOM_EVENT_MODIFIERS.wheel)
+	}
+
+	return items
+}
+
+
+/** Wheel directions and control-key combinations are mutually exclusive within each group. */
+export function getPaintModifierGroup(value: string) {
+	return value.endsWith('+') ? 'control' : value === 'up' || value === 'down' ? 'direction' : value
 }
 
 

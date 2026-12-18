@@ -1,5 +1,5 @@
 import {Analyzer} from '../../analyzer'
-import {findCompletionDataItem, isGestureEventName, LUPOS_DOM_EVENT_CATEGORIES, LUPOS_DOM_EVENT_MODIFIERS, requiresEventHost} from '../../complete-data'
+import {GESTURE_MODIFIERS, findCompletionDataItem, isGestureEventName, LUPOS_DOM_EVENT_CATEGORIES, LUPOS_DOM_EVENT_MODIFIERS, requiresEventHost} from '../../complete-data'
 import {TemplateSlotPlaceholder} from '../../html-syntax'
 import {TemplateBasis, TemplatePart, TemplatePartPiece, TemplatePartPieceType} from '../../template'
 import {DiagnosticCode} from '../codes'
@@ -41,7 +41,7 @@ export function diagnoseEvent(
 		}
 
 		if (host && part.namePrefix === '@' && isGestureEventName(mainName)) {
-			if (!['once', 'self', 'stop', 'prevent'].includes(modifierValue) || modifiers.indexOf(modifierValue) !== modifierIndex) {
+			if (!GESTURE_MODIFIERS.includes(modifierValue) || modifiers.indexOf(modifierValue) !== modifierIndex) {
 				modifier.add(start, length, DiagnosticCode.NotAssignable, `Invalid gesture modifier '${modifierValue}'.`)
 			}
 			return

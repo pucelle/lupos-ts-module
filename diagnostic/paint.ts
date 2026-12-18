@@ -1,4 +1,4 @@
-import {isGestureEventName, LUPOS_BINDING_MODIFIERS} from '../complete-data'
+import {getPaintEventModifiers, getPaintModifierGroup, LUPOS_BINDING_MODIFIERS} from '../complete-data'
 import {HTMLAttribute, HTMLNode, HTMLNodeType, TemplateSlotPlaceholder} from '../html-syntax'
 import {getPaintBindingArguments, getPaintElementInfo, isPaintBinding, rendersPaintContent, TemplateBasis} from '../template'
 import {DiagnosticCode} from './codes'
@@ -116,21 +116,16 @@ export function diagnosePaint(template: TemplateBasis, modifier: DiagnosticModif
 
 	/** Check only Paint propagation and input filters. Custom events support once. */
 	function checkModifiers(attr: HTMLAttribute, name: string | undefined, modifiers: string[]) {
-		let mouse = !name || /^(?:click|dblclick|contextmenu|mouse(?:down|up|move|over|out|enter|leave)|pointer(?:down|up|move|over|out|enter|leave|cancel)|(?:got|lost)pointercapture)$/.test(name)
-		let wheel = !name || name === 'wheel'
-		let interaction = mouse || wheel || !!name && isGestureEventName(name) || /^touch(?:start|move|end|cancel)$/.test(name!)
+		if (!modifiers.length) {
+			return
+		}
+
+		let available = getPaintEventModifiers(name)
 		let seen = new Set<string>()
 
 		for (let value of modifiers) {
-			let control = value.endsWith('+')
-			let direction = value === 'up' || value === 'down'
-			let group = control ? 'control' : direction ? 'direction' : value
-			
-			let valid = value === 'once'
-				|| interaction && ['stop', 'prevent', 'self'].includes(value)
-				|| wheel && direction
-				|| mouse && ['left', 'middle', 'right', 'main', 'auxiliary', 'secondary'].includes(value)
-				|| mouse && control && /^(Ctrl\+)?(Alt\+)?(Shift\+)?$/.test(value)
+			let group = getPaintModifierGroup(value)
+			let valid = available.some(item => item.name === value)
 
 			if (!valid || seen.has(group)) {
 				error(attr.nameStart, attr.nameEnd, `Invalid or conflicting paint event modifier '${value}'.`)
