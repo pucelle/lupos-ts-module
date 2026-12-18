@@ -3,6 +3,7 @@ export const LUPOS_KNOWN_INTERNAL_BINDINGS: Record<string, {name: string, parame
 	class: {name: 'ClassBinding', parameterCount: 1, implementsPart: false},
 	html: {name: 'HTMLBinding', parameterCount: 1, implementsPart: false},
 	on: {name: 'OnBinding', parameterCount: 2, implementsPart: true},
+	props: {name: 'PropsBinding', parameterCount: 1, implementsPart: false},
 	ref: {name: 'RefBinding', parameterCount: 3, implementsPart: true},
 	style: {name: 'StyleBinding', parameterCount: 1, implementsPart: false},
 	transition: {name: 'TransitionBinding', parameterCount: 3, implementsPart: true},

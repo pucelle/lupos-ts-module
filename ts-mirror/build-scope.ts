@@ -85,7 +85,7 @@ export function buildScope(parts: TemplatePart[], template: TemplateBasis, analy
 			let component = paint ? undefined : analyzer.getComponentByTagName(tagName, template)
 			let named = /^[$A-Z_a-z][$\w]*$/.test(tagName) && part.type === TemplatePartType.Component
 
-			if (paint ? !named && part.type !== TemplatePartType.DynamicComponent : !component) {
+			if (part.type !== TemplatePartType.DynamicComponent && (paint ? !named : !component)) {
 				continue
 			}
 
@@ -138,7 +138,7 @@ export function buildScope(parts: TemplatePart[], template: TemplateBasis, analy
 			}
 
 			// The parentheses around a dynamic constructor are synthetic.
-			let dynamic = paint && !!use.constructorValue
+			let dynamic = !!use.constructorValue
 			if (dynamic) {
 				let value = use.constructorValue!
 				sourceDiagnosticExclusions.push({start: value.getStart(sourceFile), length: value.getWidth(sourceFile)})

@@ -44,10 +44,14 @@ export function buildBinding(
 	let conditional = part.namePrefix === '?:'
 	let condition = conditional ? parameters.shift() : undefined
 
-	// The runtime supplies the attached element, which need not be this.el.
+	// Paint and component :props receive the instance. Other HTML bindings use the attached element.
 	// Tag maps retain concrete DOM types for both constructor and ref checks.
 	let tagName = part.node.tagName!
-	let element = paint ? componentName! : buildElementExpression(part.node, template, componentName)
+
+	let element = paint || name === 'props' && componentName
+		? componentName!
+		: buildElementExpression(part.node, template, componentName)
+
 	let context = template.component ? 'this' : '(null! as any)'
 
 	let refValue = rawValue

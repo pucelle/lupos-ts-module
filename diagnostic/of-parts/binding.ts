@@ -18,6 +18,23 @@ export function diagnoseBinding(
 	let mainName = part.mainName!
 
 	if (piece.type === TemplatePartPieceType.Name) {
+		if (mainName === 'props') {
+			let value = template.getPartUniqueValue(part)
+			let conditional = part.namePrefix === '?:'
+			let first = part.node.attrs?.find(attr => attr.name === ':props' || attr.name === '?:props')
+
+			if (value && helper.ts.isParenthesizedExpression(value)) {
+				value = value.expression
+			}
+
+			let count = value ? helper.pack.unPackCommaBinaryExpressions(value).length : 0
+			if (part.modifiers?.length || count !== (conditional ? 2 : 1) || first && first !== part.attr) {
+				modifier.add(start, length, DiagnosticCode.NotAssignable, 'Use one :props binding with a single property bag and an optional ?:props guard.')
+			}
+
+			return
+		}
+
 		let binding = analyzer.getBindingByName(mainName, template)
 		if (!binding && !LUPOS_KNOWN_INTERNAL_BINDINGS[mainName]) {
 			modifier.add(start, length, DiagnosticCode.MissingImportOrDeclaration, `Binding class '${mainName}' is not existing.`)

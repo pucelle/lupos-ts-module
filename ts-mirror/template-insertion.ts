@@ -220,7 +220,7 @@ function buildTemplateChecks(
 		let checked = new Set(
 			parts.filter(part => {
 				return part.type === TemplatePartType.Binding
-					|| template.tagName === 'paint' && part.type === TemplatePartType.DynamicComponent
+					|| part.type === TemplatePartType.DynamicComponent
 					|| part.type === TemplatePartType.Property
 					|| part.type === TemplatePartType.Event
 				}
